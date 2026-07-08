@@ -1,0 +1,31 @@
+# 编译产物
+cmake-build-debug/
+cmake-build-release/
+build/
+build-qt/
+dist/
+
+# 编译错误日志
+_build_err.txt
+_gpp_err.txt
+_gpp_v.txt
+build.log
+buildlog.txt
+verbose_build.log
+gerr.txt
+
+# 测试文件
+test_out.docx
+test_comment_write.docx
+test_repack/
+test_docx_tmp/
+_test_blank_fix.docx
+
+# 三方库压缩包
+third_party/*.zip
+
+# IDE
+.idea/
+.vscode/
+*.user
+*.pro.user
