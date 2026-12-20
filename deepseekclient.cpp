@@ -34,7 +34,7 @@ bool validateApiInputs(const QString &apiUrl, const QString &apiKey, QString &er
     }
 
     const QUrl url(trimmedUrl);
-    if (!url.isValid() || url.scheme().isEmpty()) {
+    if (!url.isValid() || url.scheme().isEmpty() || url.host().isEmpty()) {
         error = QStringLiteral("API 地址格式无效");
         return false;
     }
@@ -64,9 +64,10 @@ bool validateApiInputs(const QString &apiUrl, const QString &apiKey, QString &er
 AiScoreResult parseAiScoreJson(const QString &content, QString &error)
 {
     AiScoreResult result;
-    const QJsonDocument doc = QJsonDocument::fromJson(content.toUtf8());
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(content.toUtf8(), &parseError);
     if (!doc.isObject()) {
-        error = QStringLiteral("AI 评分返回格式无效");
+        error = QStringLiteral("AI 评分返回格式无效：%1").arg(parseError.errorString());
         return result;
     }
 
@@ -102,7 +103,7 @@ AiScoreResult parseAiScoreJson(const QString &content, QString &error)
     if (result.totalScore <= 0) {
         result.totalScore = totalFromDimensions;
     }
-    result.totalScore = qBound(70, result.totalScore, 100);
+    result.totalScore = qBound(0, result.totalScore, 100);
     result.summary = root.value(QStringLiteral("summary")).toString().trimmed();
     result.ok = true;
     return result;
@@ -176,7 +177,13 @@ QString DeepSeekClient::postChatCompletion(const QString &apiUrl,
 
     reply->deleteLater();
 
-    const QJsonDocument doc = QJsonDocument::fromJson(responseBody);
+    QJsonParseError responseParseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(responseBody, &responseParseError);
+    if (!doc.isObject()) {
+        error = QStringLiteral("API 返回了无效 JSON：%1").arg(responseParseError.errorString());
+        return {};
+    }
+
     const QJsonArray choices = doc.object().value(QStringLiteral("choices")).toArray();
     if (choices.isEmpty()) {
         const QString apiError = doc.object().value(QStringLiteral("error"))
@@ -187,13 +194,17 @@ QString DeepSeekClient::postChatCompletion(const QString &apiUrl,
         return {};
     }
 
-    return choices.first()
-        .toObject()
-        .value(QStringLiteral("message"))
-        .toObject()
-        .value(QStringLiteral("content"))
-        .toString()
-        .trimmed();
+    const QString content = choices.first()
+                                .toObject()
+                                .value(QStringLiteral("message"))
+                                .toObject()
+                                .value(QStringLiteral("content"))
+                                .toString()
+                                .trimmed();
+    if (content.isEmpty()) {
+        error = QStringLiteral("API 返回内容为空");
+    }
+    return content;
 }
 
 AiScoreResult DeepSeekClient::evaluateReport(const QString &apiUrl,

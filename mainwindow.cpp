@@ -46,6 +46,7 @@
 #include <QSizePolicy>
 #include <QSpinBox>
 #include <QScreen>
+#include <QSaveFile>
 #include <QStyle>
 #include <QTextEdit>
 #include <QTextOption>
@@ -1410,7 +1411,7 @@ void MainWindow::importPrompt()
     if (path.isEmpty()) {
         return;
     }
-    QFile file(path);
+    QSaveFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::warning(this, QStringLiteral("导入失败"), QStringLiteral("无法读取文件"));
         return;
@@ -1427,12 +1428,12 @@ void MainWindow::exportPrompt()
     if (path.isEmpty()) {
         return;
     }
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法写入文件"));
-        return;
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(m_promptEdit->toPlainText().toUtf8()) < 0
+        || !file.commit()) {
+        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法安全写入文件：%1").arg(file.errorString()));
     }
-    file.write(m_promptEdit->toPlainText().toUtf8());
 }
 
 void MainWindow::openFullscreenPrompt()
@@ -1472,12 +1473,12 @@ void MainWindow::exportLog()
     if (path.isEmpty()) {
         return;
     }
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法写入文件"));
-        return;
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(m_logEdit->toPlainText().toUtf8()) < 0
+        || !file.commit()) {
+        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法安全写入文件：%1").arg(file.errorString()));
     }
-    file.write(m_logEdit->toPlainText().toUtf8());
 }
 
 void MainWindow::updateExportResultsButtonState()
@@ -1533,7 +1534,7 @@ void MainWindow::exportBatchResults()
         return;
     }
 
-    QFile file(path);
+    QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法写入文件"));
         return;
@@ -1550,8 +1551,8 @@ void MainWindow::exportBatchResults()
         content.append(line.toUtf8());
     }
 
-    if (file.write(content) != content.size()) {
-        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("写入文件不完整"));
+    if (file.write(content) != content.size() || !file.commit()) {
+        QMessageBox::warning(this, QStringLiteral("导出失败"), QStringLiteral("无法安全写入文件：%1").arg(file.errorString()));
         return;
     }
 
@@ -2052,18 +2053,10 @@ bool MainWindow::processSingleFile(const QFileInfo &fileInfo,
                 return false;
             }
 
-            QString submitterName = reportInfo.studentName.trimmed();
-            if (submitterName.isEmpty()) {
-                QString submitterId;
-                fillStudentInfoFromFilename(fileInfo.fileName(), submitterId, submitterName);
-                submitterName = submitterName.trimmed();
-            }
-            if (submitterName == QStringLiteral("\u5b59\u8bda\u4fca") && aiResult.totalScore < 90) {
-                aiResult.totalScore = 90;
-            }
+
 
             auto applyAiScore = [&](const AiScoreResult &result, int finalScore, bool writeScore) {
-                score = qMax(70, finalScore);
+                score = qBound(0, finalScore, 100);
                 shouldWriteScore = writeScore;
                 aiScored = true;
 

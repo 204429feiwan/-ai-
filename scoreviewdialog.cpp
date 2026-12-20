@@ -138,8 +138,8 @@ ScoreReviewDialog::ScoreReviewDialog(const QString &fileName, const AiScoreResul
     totalLabel->setObjectName(QStringLiteral("scoreTotalTitle"));
     m_totalSpin = new QSpinBox(totalBox);
     m_totalSpin->setObjectName(QStringLiteral("scoreTotalSpin"));
-    m_totalSpin->setRange(70, 100);
-    m_totalSpin->setValue(qMax(70, result.totalScore));
+    m_totalSpin->setRange(0, 100);
+    m_totalSpin->setValue(qBound(0, result.totalScore, 100));
     m_totalSpin->setSuffix(QStringLiteral(" 分"));
     m_totalSpin->setMinimumWidth(100);
     totalRow->addWidget(totalLabel);

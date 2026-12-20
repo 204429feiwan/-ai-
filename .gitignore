@@ -29,3 +29,9 @@ third_party/*.zip
 .vscode/
 *.user
 *.pro.user
+
+# Local machine configuration
+CMakePresets.json
+CMakeFiles/
+CMakeCache.txt
+out/
